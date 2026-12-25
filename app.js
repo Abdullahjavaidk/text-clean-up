@@ -1,160 +1,264 @@
-const input = document.getElementById("text-input");
-const wordCountEl = document.getElementById("word-count");
-const charCountEl = document.getElementById("char-count");
-const readTimeEl = document.getElementById("read-time");
-const undoBtn = document.getElementById("undo-btn");
-const clearBtn = document.getElementById("clear-btn");
-const copyBtn = document.getElementById("copy-btn");
+const inputEl = document.getElementById("inputText");
+const outputEl = document.getElementById("outputText");
+const smartCleanBtn = document.getElementById("smartCleanBtn");
+const copyBtn = document.getElementById("copyBtn");
+const undoBtn = document.getElementById("undoBtn");
+const clearBtn = document.getElementById("clearBtn");
+const statsEl = document.getElementById("stats");
 const toastEl = document.getElementById("toast");
 
-let lastSnapshot = null;
-let toastTimer = null;
+const fixSpacesToggle = document.getElementById("fixSpaces");
+const removeBlankLinesToggle = document.getElementById("removeBlankLines");
+const fixPunctuationToggle = document.getElementById("fixPunctuation");
+const fixContractionsToggle = document.getElementById("fixContractions");
 
-const COMMON_TYPOS = [
-  [/\bwayy+\b/gi, "way"],
-  [/\bspaa+ces\b/gi, "spaces"],
-  [/\bwo+rds\b/gi, "words"],
-  [/\bteh\b/gi, "the"],
-  [/\brecieve\b/gi, "receive"],
-  [/\bseperate\b/gi, "separate"],
-  [/\bdefinitly\b/gi, "definitely"],
-  [/\bclinet\b/gi, "client"],
-];
+const upperBtn = document.getElementById("upperBtn");
+const lowerBtn = document.getElementById("lowerBtn");
+const sentenceBtn = document.getElementById("sentenceBtn");
+const titleBtn = document.getElementById("titleBtn");
+
+let historyStack = [];
+
+const CONTRACTIONS = {
+  im: "I'm",
+  ive: "I've",
+  id: "I'd",
+  ill: "I'll",
+  dont: "don't",
+  cant: "can't",
+  wont: "won't",
+  didnt: "didn't",
+  doesnt: "doesn't",
+  isnt: "isn't",
+  arent: "aren't",
+  wasnt: "wasn't",
+  werent: "weren't",
+  hasnt: "hasn't",
+  havent: "haven't",
+  hadnt: "hadn't",
+  shouldnt: "shouldn't",
+  couldnt: "couldn't",
+  wouldnt: "wouldn't",
+  youre: "you're",
+  youve: "you've",
+  youll: "you'll",
+  youd: "you'd",
+  theyre: "they're",
+  theyve: "they've",
+  theyll: "they'll",
+  weve: "we've",
+  thats: "that's",
+  whats: "what's",
+  wheres: "where's",
+  heres: "here's",
+  theres: "there's",
+  whos: "who's",
+  lets: "let's"
+};
+
+const TYPOS = {
+  teh: "the",
+  recieve: "receive",
+  seperate: "separate",
+  definately: "definitely",
+  occured: "occurred",
+  untill: "until",
+  wich: "which",
+  adn: "and",
+  taht: "that",
+  thier: "their",
+  freind: "friend",
+  becuase: "because",
+  bcz: "because"
+};
 
 function showToast(message) {
+  if (!toastEl) return;
   toastEl.textContent = message;
   toastEl.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => {
+    toastEl.classList.remove("show");
+  }, 2000);
 }
 
-function updateStats() {
-  const text = input.value;
+function saveHistory(text) {
+  if (historyStack[historyStack.length - 1] !== text) {
+    historyStack.push(text);
+    if (historyStack.length > 30) historyStack.shift();
+  }
+}
+
+function updateStats(text) {
+  if (!statsEl) return;
   const trimmed = text.trim();
   const words = trimmed ? trimmed.split(/\s+/).length : 0;
   const chars = text.length;
-  const mins = words === 0 ? 0 : Math.max(1, Math.ceil(words / 200));
-
-  wordCountEl.textContent = `${words} ${words === 1 ? "word" : "words"}`;
-  charCountEl.textContent = `${chars} ${chars === 1 ? "char" : "chars"}`;
-  readTimeEl.textContent = `${mins} min read`;
+  const lines = text ? text.split(/\r?\n/).length : 0;
+  statsEl.textContent = `${words} words · ${chars} chars · ${lines} lines`;
 }
 
-function removeExtraSpaces(raw) {
-  return raw
-    .split("\n")
-    .map((line) => line.replace(/[ \t]+/g, " ").trim())
-    .join("\n");
+function fixContractions(text) {
+  return text.replace(/\b[a-z']+\b/gi, (match) => {
+    const key = match.toLowerCase().replace(/'/g, "");
+    const replacement = CONTRACTIONS[key];
+    if (!replacement) return match;
+
+    // Leave ALL-CAPS "IM" alone in case it means Instant Message
+    if (match === match.toUpperCase() && key === "im") return match;
+
+    // Match capitalized start if original wasn't lowercase (except I'm/I've/etc.)
+    if (match[0] === match[0].toUpperCase() && !replacement.startsWith("I'")) {
+      return replacement[0].toUpperCase() + replacement.slice(1);
+    }
+    return replacement;
+  });
 }
 
-function removeBlankLines(raw) {
-  return raw.replace(/\n{2,}/g, "\n").trim();
+function fixTypos(text) {
+  return text.replace(/\b[a-z]+\b/gi, (match) => {
+    const lower = match.toLowerCase();
+    const fixed = TYPOS[lower];
+    if (!fixed) return match;
+    if (match === match.toUpperCase()) return fixed.toUpperCase();
+    if (match[0] === match[0].toUpperCase()) {
+      return fixed[0].toUpperCase() + fixed.slice(1);
+    }
+    return fixed;
+  });
 }
 
-function toSentenceCase(raw) {
-  return raw
+function fixStandaloneI(text) {
+  return text.replace(/\bi\b/g, "I");
+}
+
+function fixPunctuation(text) {
+  return text
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/([,.;:!?])([^\s\d"'”’)\]])/g, "$1 $2")
+    .replace(/([!?.,])\1{2,}/g, "$1");
+}
+
+function smartCleanText(raw) {
+  let result = raw;
+
+  if (!fixSpacesToggle || fixSpacesToggle.checked) {
+    result = result
+      .replace(/[ \t]+/g, " ")
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n[ \t]+/g, "\n");
+  }
+
+  if (!removeBlankLinesToggle || removeBlankLinesToggle.checked) {
+    result = result.replace(/\n{3,}/g, "\n\n");
+  }
+
+  result = fixTypos(result);
+
+  if (!fixContractionsToggle || fixContractionsToggle.checked) {
+    result = fixContractions(result);
+  }
+
+  result = fixStandaloneI(result);
+
+  if (!fixPunctuationToggle || fixPunctuationToggle.checked) {
+    result = fixPunctuation(result);
+  }
+
+  // Capitalize start of each sentence/line
+  result = result.replace(/(^\s*[a-z]|[.!?]\s+[a-z]|\n\s*[a-z])/g, (ch) =>
+    ch.toUpperCase()
+  );
+
+  return result.trim();
+}
+
+function toSentenceCase(text) {
+  return text
     .toLowerCase()
-    .replace(/(^\s*[a-z]|(?:[.!?]\s+|\n+)[a-z])/g, (match) => match.toUpperCase())
-    .replace(/\bi\b/g, "I");
+    .replace(/(^\s*[a-z]|[.!?]\s+[a-z]|\n\s*[a-z])/g, (ch) => ch.toUpperCase())
+    .replace(/\bi\b/g, "I")
+    .replace(/\bi'([a-z]+)\b/gi, (_, rest) => `I'${rest.toLowerCase()}`);
 }
 
-function polishText(raw) {
-  let text = raw
-    .replace(/\.{2,}/g, ".")
-    .replace(/\s+([,.!?])/g, "$1")
-    .replace(/([.!?])([A-Za-z])/g, "$1 $2");
+function toTitleCase(text) {
+  return text
+    .toLowerCase()
+    .replace(/\b([a-z])([a-z']*)/g, (_, first, rest) => first.toUpperCase() + rest);
+}
 
-  for (const [pattern, replacement] of COMMON_TYPOS) {
-    text = text.replace(pattern, replacement);
+function applyTransform(fn, message) {
+  const source = (outputEl && outputEl.value) || (inputEl && inputEl.value) || "";
+  if (!source.trim()) return;
+  saveHistory(source);
+  const next = fn(source);
+  if (outputEl) outputEl.value = next;
+  else if (inputEl) inputEl.value = next;
+  updateStats(next);
+  showToast(message);
+}
+
+smartCleanBtn?.addEventListener("click", () => {
+  const source = inputEl ? inputEl.value : "";
+  if (!source.trim()) {
+    showToast("Paste some text first");
+    return;
   }
-
-  return text;
-}
-
-function applyTransform(action) {
-  if (!input.value) return;
-
-  lastSnapshot = input.value;
-  undoBtn.disabled = false;
-
-  let text = input.value;
-
-  switch (action) {
-    case "smart":
-      text = toSentenceCase(polishText(removeBlankLines(removeExtraSpaces(text))));
-      showToast("Smart Clean applied");
-      break;
-    case "spaces":
-      text = removeExtraSpaces(text);
-      showToast("Extra spaces removed");
-      break;
-    case "lines":
-      text = removeBlankLines(text);
-      showToast("Blank lines removed");
-      break;
-    case "sentence":
-      text = toSentenceCase(text);
-      showToast("Converted to Sentence case");
-      break;
-    case "title":
-      text = text
-        .toLowerCase()
-        .replace(/\b[a-z]/g, (m) => m.toUpperCase());
-      showToast("Converted to Title Case");
-      break;
-    case "upper":
-      text = text.toUpperCase();
-      showToast("Converted to UPPERCASE");
-      break;
-    case "lower":
-      text = text.toLowerCase();
-      showToast("Converted to lowercase");
-      break;
-    case "polish":
-      text = polishText(text);
-      showToast("Polished punctuation & common typos");
-      break;
-    default:
-      return;
-  }
-
-  input.value = text;
-  updateStats();
-}
-
-document.querySelectorAll("[data-action]").forEach((btn) => {
-  btn.addEventListener("click", () => applyTransform(btn.dataset.action));
+  saveHistory(outputEl ? outputEl.value : source);
+  const cleaned = smartCleanText(source);
+  if (outputEl) outputEl.value = cleaned;
+  else if (inputEl) inputEl.value = cleaned;
+  updateStats(cleaned);
+  showToast("Text cleaned");
 });
 
-undoBtn.addEventListener("click", () => {
-  if (lastSnapshot === null) return;
-  input.value = lastSnapshot;
-  lastSnapshot = null;
-  undoBtn.disabled = true;
-  updateStats();
-  showToast("Undid last change");
+upperBtn?.addEventListener("click", () =>
+  applyTransform((t) => t.toUpperCase(), "Converted to UPPERCASE")
+);
+lowerBtn?.addEventListener("click", () =>
+  applyTransform((t) => t.toLowerCase(), "Converted to lowercase")
+);
+sentenceBtn?.addEventListener("click", () =>
+  applyTransform(toSentenceCase, "Converted to Sentence case")
+);
+titleBtn?.addEventListener("click", () =>
+  applyTransform(toTitleCase, "Converted to Title Case")
+);
+
+undoBtn?.addEventListener("click", () => {
+  if (!historyStack.length) {
+    showToast("Nothing to undo");
+    return;
+  }
+  const prev = historyStack.pop();
+  if (outputEl) outputEl.value = prev;
+  else if (inputEl) inputEl.value = prev;
+  updateStats(prev);
+  showToast("Undone");
 });
 
-clearBtn.addEventListener("click", () => {
-  if (!input.value) return;
-  lastSnapshot = input.value;
-  undoBtn.disabled = false;
-  input.value = "";
-  updateStats();
+clearBtn?.addEventListener("click", () => {
+  const current = outputEl ? outputEl.value : inputEl?.value || "";
+  if (current) saveHistory(current);
+  if (inputEl) inputEl.value = "";
+  if (outputEl) outputEl.value = "";
+  updateStats("");
   showToast("Cleared");
 });
 
-copyBtn.addEventListener("click", async () => {
-  if (!input.value) return;
+copyBtn?.addEventListener("click", async () => {
+  const text = (outputEl && outputEl.value) || (inputEl && inputEl.value) || "";
+  if (!text) {
+    showToast("Nothing to copy");
+    return;
+  }
   try {
-    await navigator.clipboard.writeText(input.value);
-    showToast("Copied to clipboard!");
+    await navigator.clipboard.writeText(text);
+    showToast("Copied to clipboard");
   } catch {
-    input.select();
-    document.execCommand("copy");
-    showToast("Copied to clipboard!");
+    showToast("Copy failed");
   }
 });
 
-input.addEventListener("input", updateStats);
-updateStats();
+inputEl?.addEventListener("input", () => updateStats(inputEl.value));
+updateStats(inputEl?.value || "");
