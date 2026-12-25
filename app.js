@@ -147,20 +147,19 @@
   }
 
   function fixPunctuation(text) {
-    return text
-      .replace(/\r\n/g, "\n")
-      .replace(/[“”]/g, '"')
-      .replace(/[‘’]/g, "'")
-      .replace(/([!?,;:])\1+/g, "$1")
-      .replace(/(?<!\.)\.\.(?!\.)/g, ".")
-      .replace(/\.{4,}/g, "...")
-      // Convert dot-separated times like "3.50pm" or "12.05 am" to "3:50pm"
-      .replace(/\b(\d{1,2})\.([0-5]\d)(?=\s*(?:am|pm)\b)/gi, "$1:$2")
-      .replace(/[ \t]+([,.;:!?])/g, "$1")
-      .replace(/([,.;:!?])([A-Za-z])/g, "$1 $2")
-      .replace(/\([ \t]+/g, "(")
-      .replace(/[ \t]+\)/g, ")");
-  }
+  return text
+    .replace(/\r\n/g, "\n")
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/([!?,;:])\1+/g, "$1")
+    .replace(/(?<!\.)\.\.(?!\.)/g, ".")
+    .replace(/\.{4,}/g, "...")
+    .replace(/\b(\d{1,2})\.([0-5]\d)(?=\s*(?:am|pm)\b)/gi, "$1:$2")
+    .replace(/[ \t]+([,.;:!?])/g, "$1")
+    .replace(/([,.;:!?])([A-Za-z])/g, "$1 $2")
+    .replace(/\([ \t]+/g, "(")
+    .replace(/[ \t]+\)/g, ")");
+}
 
   function smartCleanText(raw) {
     if (!raw || !raw.trim()) return "";
