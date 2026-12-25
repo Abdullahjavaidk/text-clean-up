@@ -107,7 +107,6 @@ function fixContractions(text) {
     // Leave ALL-CAPS "IM" alone in case it means Instant Message
     if (match === match.toUpperCase() && key === "im") return match;
 
-    // Match capitalized start if original wasn't lowercase (except I'm/I've/etc.)
     if (match[0] === match[0].toUpperCase() && !replacement.startsWith("I'")) {
       return replacement[0].toUpperCase() + replacement.slice(1);
     }
@@ -134,43 +133,74 @@ function fixStandaloneI(text) {
 
 function fixPunctuation(text) {
   return text
-    .replace(/\s+([,.;:!?])/g, "$1")
-    .replace(/([,.;:!?])([^\s\d"'”’)\]])/g, "$1 $2")
-    .replace(/([!?.,])\1{2,}/g, "$1");
+    .replace(/\r\n/g, "\n")
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    // Collapse repeated punctuation like "!!!" or "??" or ",,"
+    .replace(/([!?,;:])\1+/g, "$1")
+    // Turn 2 dots into 1, keep 3 dots as ellipsis
+    .replace(/(?<!\.)\.\.(?!\.)/g, ".")
+    .replace(/\.{4,}/g, "...")
+    // Remove spaces BEFORE punctuation
+    .replace(/[ \t]+([,.;:!?])/g, "$1")
+    // Add a single space AFTER punctuation if followed by a letter (skips decimals & URLs)
+    .replace(/([,.;:!?])([A-Za-z])/g, "$1 $2")
+    // Clean up spacing inside parentheses
+    .replace(/\([ \t]+/g, "(")
+    .replace(/[ \t]+\)/g, ")");
 }
 
 function smartCleanText(raw) {
-  let result = raw;
+  if (!raw || !raw.trim()) return "";
 
-  if (!fixSpacesToggle || fixSpacesToggle.checked) {
-    result = result
-      .replace(/[ \t]+/g, " ")
-      .replace(/[ \t]+\n/g, "\n")
-      .replace(/\n[ \t]+/g, "\n");
-  }
+  const normalized = raw
+    .replace(/\r\n/g, "\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n");
 
-  if (!removeBlankLinesToggle || removeBlankLinesToggle.checked) {
-    result = result.replace(/\n{3,}/g, "\n\n");
-  }
+  const splitPattern =
+    !removeBlankLinesToggle || removeBlankLinesToggle.checked
+      ? /\n{2,}/
+      : /\n{2,}/;
 
-  result = fixTypos(result);
+  let paragraphs = normalized
+    .split(splitPattern)
+    .map((p) => {
+      let cleaned = p.replace(/\n/g, " ");
+      if (!fixSpacesToggle || fixSpacesToggle.checked) {
+        cleaned = cleaned.replace(/[ \t]+/g, " ");
+      }
+      return cleaned.trim();
+    })
+    .filter(Boolean);
 
-  if (!fixContractionsToggle || fixContractionsToggle.checked) {
-    result = fixContractions(result);
-  }
+  paragraphs = paragraphs.map((p) => {
+    let text = p;
 
-  result = fixStandaloneI(result);
+    text = fixTypos(text);
 
-  if (!fixPunctuationToggle || fixPunctuationToggle.checked) {
-    result = fixPunctuation(result);
-  }
+    if (!fixContractionsToggle || fixContractionsToggle.checked) {
+      text = fixContractions(text);
+    }
 
-  // Capitalize start of each sentence/line
-  result = result.replace(/(^\s*[a-z]|[.!?]\s+[a-z]|\n\s*[a-z])/g, (ch) =>
-    ch.toUpperCase()
-  );
+    text = fixStandaloneI(text);
 
-  return result.trim();
+    if (!fixPunctuationToggle || fixPunctuationToggle.checked) {
+      text = fixPunctuation(text);
+    }
+
+    // Capitalize start of paragraph and after sentence-ending punctuation
+    text = text.replace(/(^[a-z]|[.!?]\s+[a-z])/g, (ch) => ch.toUpperCase());
+
+    // Add a period at the end if the paragraph has no ending punctuation
+    if (!/[.!?:"')\]]$/.test(text)) {
+      text += ".";
+    }
+
+    return text;
+  });
+
+  return paragraphs.join("\n\n");
 }
 
 function toSentenceCase(text) {
