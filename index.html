@@ -3,135 +3,83 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Text Clean-Up — One-Click Formatter</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <title>Text Clean-Up</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
-  <div class="bg-canvas" aria-hidden="true">
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="grid-overlay"></div>
-  </div>
+<body class="dark">
+  <div class="bg-orb orb-1" aria-hidden="true"></div>
+  <div class="bg-orb orb-2" aria-hidden="true"></div>
 
-  <main class="container">
-    <header class="header">
+  <main class="app-shell">
+    <header class="app-header">
       <div>
         <h1>Text Clean-Up</h1>
-        <p>Paste messy text. Fix it in one click.</p>
+        <p class="subtitle">Fix paragraphs, punctuation, contractions, and casing in one click.</p>
       </div>
-      <div class="stats-bar">
-        <span class="status-dot" id="status-dot" aria-hidden="true"></span>
-        <span id="status-label">Ready</span>
-        <span class="dot">•</span>
-        <span id="word-count">0 words</span>
-        <span class="dot">•</span>
-        <span id="char-count">0 chars</span>
-        <span class="dot">•</span>
-        <span id="read-time">0 min read</span>
-      </div>
+      <div id="stats" class="stats" aria-live="polite">0 words · 0 chars · 0 lines</div>
     </header>
 
-    <section class="glass-card">
-      <textarea
-        id="text-input"
-        placeholder="Paste text from WhatsApp, emails, PDFs, or notes here..."
-        spellcheck="true"
-      ></textarea>
+    <section class="options-bar" aria-label="Cleanup options">
+      <label class="option">
+        <input type="checkbox" id="fixSpaces" checked />
+        <span>Fix spaces</span>
+      </label>
+      <label class="option">
+        <input type="checkbox" id="removeBlankLines" checked />
+        <span>Clean paragraphs</span>
+      </label>
+      <label class="option">
+        <input type="checkbox" id="fixPunctuation" checked />
+        <span>Fix punctuation</span>
+      </label>
+      <label class="option">
+        <input type="checkbox" id="fixContractions" checked />
+        <span>Fix contractions (im → I'm)</span>
+      </label>
+    </section>
 
-      <div class="actions-grid">
-        <button type="button" data-action="smart" class="btn-smart">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
-            <path d="M19 3v3M20.5 4.5h-3M5 17v3M6.5 18.5h-3" />
-          </svg>
-          <span>Smart Clean</span>
-          <kbd class="keycap">auto</kbd>
-        </button>
+    <section class="editor-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <label for="inputText">Raw Text</label>
+          <button type="button" id="clearBtn" class="btn btn-ghost">Clear</button>
+        </div>
+        <textarea
+          id="inputText"
+          placeholder="Paste messy text here... e.g. im going to fix this,dont worry
 
-        <button type="button" data-action="polish">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z" />
-            <path d="M14.5 7.5l2 2" />
-          </svg>
-          <span>Fix Common Typos</span>
-        </button>
-
-        <button type="button" data-action="spaces">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4" />
-          </svg>
-          <span>Remove Extra Spaces</span>
-        </button>
-
-        <button type="button" data-action="lines">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 6h16M4 12h16M4 18h10" />
-          </svg>
-          <span>Remove Blank Lines</span>
-        </button>
-
-        <button type="button" data-action="sentence">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 18l3.5-10L11 18M5.2 14.5h4.6M14 14a2.5 2.5 0 1 1 5 0v4M19 14.5c0 2-1.2 3.5-3 3.5" />
-          </svg>
-          <span>Sentence case</span>
-        </button>
-
-        <button type="button" data-action="title">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 6h10M9 6v12M14 11h6M17 11v7" />
-          </svg>
-          <span>Title Case</span>
-        </button>
-
-        <button type="button" data-action="upper">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 17l4-10 4 10M6.3 13.5h5.4M16 17V7m0 0l-2.5 2.5M16 7l2.5 2.5" />
-          </svg>
-          <span>UPPERCASE</span>
-        </button>
-
-        <button type="button" data-action="lower">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 14a2.5 2.5 0 1 1 5 0v3M10 14.5c0 1.5-1 2.5-2.5 2.5M16 7v10m0 0l-2.5-2.5M16 17l2.5-2.5" />
-          </svg>
-          <span>lowercase</span>
-        </button>
+teh app works"
+          rows="10"
+        ></textarea>
       </div>
 
-      <div class="footer-actions">
-        <button type="button" id="undo-btn" class="btn-ghost" disabled>
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M9 14L4 9l5-5" />
-            <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
-          </svg>
-          <span>Undo</span>
-        </button>
-
-        <div class="right-btns">
-          <button type="button" id="clear-btn" class="btn-ghost">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
-            </svg>
-            <span>Clear</span>
-          </button>
-
-          <button type="button" id="copy-btn" class="btn-primary">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="9" y="9" width="11" height="11" rx="2" />
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-            </svg>
-            <span>Copy Clean Text</span>
-          </button>
+      <div class="panel">
+        <div class="panel-header">
+          <label for="outputText">Cleaned Output</label>
+          <div class="panel-actions">
+            <button type="button" id="undoBtn" class="btn btn-ghost">Undo</button>
+            <button type="button" id="copyBtn" class="btn btn-secondary">Copy</button>
+          </div>
         </div>
+        <textarea
+          id="outputText"
+          placeholder="Cleaned text will appear here..."
+          rows="10"
+          readonly
+        ></textarea>
       </div>
     </section>
 
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <section class="toolbar" aria-label="Actions">
+      <button type="button" id="smartCleanBtn" class="btn btn-primary">Smart Clean</button>
+      <button type="button" id="sentenceBtn" class="btn btn-ghost">Sentence case</button>
+      <button type="button" id="titleBtn" class="btn btn-ghost">Title Case</button>
+      <button type="button" id="upperBtn" class="btn btn-ghost">UPPERCASE</button>
+      <button type="button" id="lowerBtn" class="btn btn-ghost">lowercase</button>
+    </section>
   </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="app.js"></script>
 </body>
